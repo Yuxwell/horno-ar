@@ -30,6 +30,7 @@ button:disabled,.boton[aria-disabled=true]{opacity:.5;cursor:default}
 #ar{position:fixed;inset:0;touch-action:none;color:#fff}
 #ar-arriba{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:grid;gap:8px;justify-items:center;pointer-events:none}
 #ar-arriba>*{margin:0;padding:8px 14px;border-radius:10px;background:rgba(20,24,26,.82);text-align:center}
+#guia{margin:0 auto;padding:8px 14px;border-radius:10px;background:rgba(20,24,26,.82);text-align:center;pointer-events:none}
 #tamano{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:center;font-size:.92rem;font-variant-numeric:tabular-nums}
 #ajustado{padding:1px 8px;border-radius:6px;background:#ffc94d;color:#2b2000}
 #fila-alto label{flex:2;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;background:#fff;color:var(--tinta);box-shadow:0 1px 6px rgba(0,0,0,.35)}

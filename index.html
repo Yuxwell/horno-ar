@@ -7,7 +7,7 @@
 <meta name="description" content="Mira el horno industrial de acero inoxidable en tamaño real, en tu propio espacio.">
 <meta name="theme-color" content="#d9dcdd">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=2">
+<link rel="stylesheet" href="estilo.css?v=3">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
@@ -32,9 +32,10 @@
 <div id="ar" hidden>
   <div id="ar-arriba">
     <div id="tamano" hidden><strong id="ajustado" hidden>Tamaño ajustado</strong><span id="altura"></span><span id="real" hidden></span><span id="distancia"></span></div>
-    <p id="guia" role="status">Mueve el celular despacio de lado a lado, apuntando al piso.</p>
   </div>
   <div id="ar-botones">
+    <p id="guia" role="status">Mueve el celular despacio de lado a lado, apuntando al piso.</p>
+    <div class="fila" id="fila-aqui" hidden><button id="aqui" class="principal">Colocar aquí</button></div>
     <div class="fila" id="fila-alto" hidden>
       <button id="menos" aria-label="Bajar la altura 1 centímetro">−</button>
       <label>Altura <input id="alto" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5"> m</label>
@@ -59,6 +60,6 @@ window.fallo=function(t){if(window.hornoListo)return;document.body.classList.add
 addEventListener('error',function(e){fallo();},true);addEventListener('unhandledrejection',function(){fallo()});
 setTimeout(function(){if(!window.hornoListo&&!document.body.classList.contains('sin3d'))document.getElementById('estado').textContent='La conexión está lenta; el modelo 3D sigue cargando…'},12000);
 </script>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
