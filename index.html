@@ -7,7 +7,7 @@
 <meta name="description" content="Mira el horno industrial de acero inoxidable en tamaño real, en tu propio espacio.">
 <meta name="theme-color" content="#d9dcdd">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
@@ -23,6 +23,7 @@
 <section id="panel">
   <button id="ver-ar" class="principal" hidden>Ver en mi espacio</button>
   <p id="aviso-ar"></p>
+  <pre id="informe" hidden></pre>
   <div id="opinion">
     <p id="pregunta">¿Qué te pareció el horno?</p>
     <div class="fila"><a id="si" class="boton" target="_blank" rel="noopener">Me gustó</a><a id="no" class="boton" target="_blank" rel="noopener">No me gustó</a></div>
@@ -61,6 +62,6 @@ window.fallo=function(t){if(window.hornoListo)return;document.body.classList.add
 addEventListener('error',function(e){fallo();},true);addEventListener('unhandledrejection',function(){fallo()});
 setTimeout(function(){if(!window.hornoListo&&!document.body.classList.contains('sin3d'))document.getElementById('estado').textContent='La conexión está lenta; el modelo 3D sigue cargando…'},12000);
 </script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>
