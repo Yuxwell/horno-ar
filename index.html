@@ -7,7 +7,7 @@
 <meta name="description" content="Mira el horno industrial de acero inoxidable en tamaño real, en tu propio espacio.">
 <meta name="theme-color" content="#d9dcdd">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=4">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
@@ -50,7 +50,8 @@
     <div class="fila" id="fila-modos" hidden><button id="ajustar">Ajustar</button><button id="fijar">Fijar</button></div>
     <div class="fila" id="fila-real" hidden><button id="a-real">Volver a tamaño real</button><button id="listo">Listo</button></div>
     <div class="fila" id="fila-fijo" hidden><button id="f-medidas" aria-pressed="false">Medidas</button><button id="desbloquear">Desbloquear</button></div>
-    <div class="fila" id="fila-salir"><button id="reubicar" disabled>Reubicar</button><button id="salir">Salir</button></div>
+    <div class="fila" id="fila-vista" hidden><button id="alejar">− Alejar</button><button id="acercar">+ Acercar</button><button id="volver">Volver</button></div>
+    <div class="fila" id="fila-salir"><button id="ver-vista" hidden>Vista libre</button><button id="reubicar" disabled>Reubicar</button><button id="salir">Salir</button></div>
   </div>
 </div>
 <noscript><p class="fallo">Activa JavaScript para ver el horno en 3D.</p></noscript>
@@ -60,6 +61,6 @@ window.fallo=function(t){if(window.hornoListo)return;document.body.classList.add
 addEventListener('error',function(e){fallo();},true);addEventListener('unhandledrejection',function(){fallo()});
 setTimeout(function(){if(!window.hornoListo&&!document.body.classList.contains('sin3d'))document.getElementById('estado').textContent='La conexión está lenta; el modelo 3D sigue cargando…'},12000);
 </script>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

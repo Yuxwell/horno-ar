@@ -142,10 +142,18 @@ const guiaPiso = new THREE.Group(); guiaPiso.visible = false; scene.add(guiaPiso
   const relleno = new THREE.Mesh(new THREE.PlaneGeometry(a * 2, f * 2), new THREE.MeshBasicMaterial({ color: '#0b7dc4', transparent: true, opacity: .28, toneMapped: false, depthTest: false }));
   for (const m of [new THREE.Mesh(new THREE.ShapeGeometry(marco), mat), new THREE.Mesh(new THREE.ShapeGeometry(fl), mat), relleno]) { m.rotation.x = -Math.PI / 2; guiaPiso.add(m); }
 }
-const luz = new XREstimatedLight(renderer);
-luz.addEventListener('estimationstart', () => { if (!enAR) return; scene.add(luz); sol.visible = false; if (luz.environment) scene.environment = luz.environment; });
-function luzPropia() { scene.remove(luz); sol.visible = true; scene.environment = ENTORNO; }
-luz.addEventListener('estimationend', luzPropia);
+// El reflejo que estima el celular puede volver dorado el acero. Se conservan los reflejos neutros propios
+// y de la cámara solo se usan la cantidad de luz, su dirección y un tono leve.
+const luz = new XREstimatedLight(renderer, false), tono = new THREE.Color(), blanco = new THREE.Color('#fff'); let hayLuz = false;
+luz.addEventListener('estimationstart', () => { hayLuz = true; }); luz.addEventListener('estimationend', luzPropia);
+function luzPropia() { hayLuz = false; scene.environmentIntensity = 1; sol.intensity = .7; sol.color.set('#fff'); sol.position.set(-1.6, 2.4, 2.2); }
+function seguirLuz(dt) {
+  if (!hayLuz) return; const c = luz.lightProbe.texture.image.data, [R, G, B] = [0, 1, 2].map(n => Math.max(0, THREE.DataUtils.fromHalfFloat(c[n]))), L = (.2126 * R + .7152 * G + .0722 * B) * .282; if (!(L > 0)) return;
+  const f = Math.min(1.25, Math.max(.98, .85 + L * .45)), a = Math.min(1, dt * 3), m = Math.max(R, G, B);
+  scene.environmentIntensity += (f - scene.environmentIntensity) * a; sol.intensity = .7 * scene.environmentIntensity;
+  sol.color.lerp(tono.setRGB(R / m, G / m, B / m).lerp(blanco, .8), a);
+  const d = luz.directionalLight.position; if (d.lengthSq() > 0) sol.position.lerp(v0.copy(d).normalize().multiplyScalar(3).setY(Math.max(1.4, d.y * 3)), a);
+}
 
 async function revisarAR() {
   let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { /* sin permiso o sin soporte */ }
@@ -153,6 +161,7 @@ async function revisarAR() {
   $('aviso-ar').textContent = ok ? `Se usa la cámara para ver el piso. El horno aparece con su altura real: ${metros(TAM.alto)}.` : !isSecureContext ? 'La realidad aumentada necesita abrir esta página con HTTPS.' : 'Este equipo no tiene realidad aumentada en el navegador. Puedes girar el horno, acercarlo y abrir sus puertas aquí.';
 }
 let ocultar = 0;
+const FIJO = 'Horno fijo. Camina para acercarte, alejarte o rodearlo.';
 const MOVER = 'Arrastra el horno para moverlo. Toca una puerta para abrirla.';
 const BUSCAR = 'Mueve el celular despacio de lado a lado, apuntando al piso.';
 // Un piso lejano o mal medido deja el horno diminuto aunque su escala sea correcta: se acota la distancia y la altura del celular.
@@ -161,7 +170,7 @@ const PISO = { bajoMin: .3, bajoMax: 2.1, cerca: 1.8, lejos: 3.5, estimado: 1.3,
 let busca = null, origen = null; // busca: estado de la búsqueda; origen: 'plano', 'puntos' o 'estimado'
 const nuevaBusqueda = () => { busca = { desde: performance.now(), bien: 0, y: null, visto: 'nada', bajo: 0 }; origen = null; };
 nuevaBusqueda();
-const decir = t => { if ($('guia').textContent === t) return; $('guia').textContent = t; $('guia').hidden = false; clearTimeout(ocultar); if (/^(Arrastra|Horno fijo|Escribe|Listo:)/.test(t)) ocultar = setTimeout(() => { $('guia').hidden = true; }, 6000); };
+const decir = t => { if ($('guia').textContent === t) return; $('guia').textContent = t; $('guia').hidden = false; clearTimeout(ocultar); if (/^(Arrastra|Horno fijo|Escribe|Listo:|Vista libre|Piso detectado)/.test(t)) ocultar = setTimeout(() => { $('guia').hidden = true; }, 6000); };
 const camAR = () => { const c = renderer.xr.getCamera(); return c.cameras[0] || c; };
 
 $('ver-ar').onclick = async () => {
@@ -183,7 +192,7 @@ $('ver-ar').onclick = async () => {
 };
 function soltarAncla() { pideAncla = false; try { ancla?.delete(); } catch { /* ya no existe */ } ancla = null; turno++; }
 function finAR() {
-  if (!sesion) return; soltarAncla(); fuente = null; fuentePuntos = null; sesion = null; enAR = false; colocado = false; dedos.clear(); gesto = null; giro = 0; sube = 0; ajuste = false; fijo = false; ponerAltura(TAM.alto);
+  if (!sesion) return; dejarVista(); soltarAncla(); fuente = null; fuentePuntos = null; sesion = null; enAR = false; colocado = false; dedos.clear(); gesto = null; giro = 0; sube = 0; ajuste = false; fijo = false; ponerAltura(TAM.alto);
   $('ar').hidden = true; guiaPiso.visible = false; lugar.visible = true; lugar.position.set(0, 0, 0); lugar.rotation.set(0, 0, 0); controls.enabled = true; luzPropia(); actualizarOpinion();
   requestAnimationFrame(() => { camera.fov = 32; encuadrar(); });
 }
@@ -210,7 +219,7 @@ $('alto').addEventListener('blur', () => { const v = leerAltura(); if (v) ponerA
 $('a-real').onclick = () => ponerAltura(TAM.alto);
 $('ajustar').onclick = () => { ajuste = true; botonesAR(); };
 $('listo').onclick = () => { ajuste = false; $('alto').blur(); botonesAR(); };
-$('fijar').onclick = () => { fijo = true; ajuste = false; gesto = null; botonesAR(); decir('Horno fijo. Toca una puerta para abrirla.'); };
+$('fijar').onclick = () => { fijo = true; ajuste = false; gesto = null; botonesAR(); decir(FIJO); };
 $('desbloquear').onclick = () => { fijo = false; botonesAR(); decir(MOVER); };
 function repetir(id, paso, fin) { // un toque = un paso; mantener = repetir
   const b = $(id); let r = 0; const parar = () => { if (!r) return; clearTimeout(r); r = 0; fin?.(); };
@@ -222,8 +231,26 @@ const cm = d => Math.round(altura * 100 + d) / 100;
 repetir('mas', () => ponerAltura(cm(1))); repetir('menos', () => ponerAltura(cm(-1)));
 const subir = d => () => { sube = 1; origen = null; /* manda la altura elegida a mano */ lugar.position.y += d; };
 repetir('subir', subir(.01), () => { sube = 0; fijar(); }); repetir('bajar', subir(-.01), () => { sube = 0; fijar(); });
+// Vista libre: con el horno fijo, permite rodearlo, acercarlo y alejarlo sin caminar. Al volver queda donde estaba.
+let vista = null; const fondo = new THREE.Mesh(new THREE.SphereGeometry(12, 24, 16), new THREE.MeshBasicMaterial({ color: '#d2d6d7', side: THREE.BackSide, depthWrite: false, toneMapped: false }));
+fondo.renderOrder = -10; fondo.visible = false; fondo.frustumCulled = false; scene.add(fondo);
+const DIST = { min: 1, max: 7 }, mv = new THREE.Matrix4(), mr = new THREE.Matrix4(), nada3 = new THREE.Vector3();
+const zoom = f => { if (vista) vista.d = Math.min(DIST.max, Math.max(DIST.min, vista.d * f)); };
+$('ver-vista').onclick = () => {
+  const c = ultima ? v0.set(ultima.position.x, ultima.position.y, ultima.position.z) : v0.set(0, 0, 0); const alto = c.y - lugar.position.y - altura / 2, plano = Math.hypot(c.x - lugar.position.x, c.z - lugar.position.z);
+  vista = { pos: lugar.position.clone(), yaw: lugar.rotation.y, d: Math.max(3, Math.hypot(alto, plano)), giro: lugar.rotation.y - Math.atan2(c.x - lugar.position.x, c.z - lugar.position.z), alza: Math.min(1.3, Math.max(0, Math.atan2(alto, plano))) };
+  fondo.visible = true; gesto = null; botonesAR(); decir('Vista libre: arrastra para rodearlo y pellizca para acercar o alejar.');
+};
+function dejarVista() { if (!vista) return; lugar.position.copy(vista.pos); lugar.rotation.set(0, vista.yaw, 0); vista = null; fondo.visible = false; gesto = null; }
+$('volver').onclick = () => { dejarVista(); botonesAR(); decir(FIJO); };
+repetir('acercar', () => zoom(.94)); repetir('alejar', () => zoom(1 / .94));
+function ponerVista(tr) { // el horno se coloca frente a la pantalla según el giro, la inclinación y la distancia elegidos
+  const o = tr.orientation; v0.set(tr.position.x, tr.position.y, tr.position.z); fondo.position.copy(v0); mv.makeRotationFromQuaternion(q0.set(o.x, o.y, o.z, o.w)).setPosition(v0);
+  mv.multiply(mr.makeTranslation(0, -.12 * vista.d * .3, -vista.d)).multiply(mr.makeRotationX(vista.alza)).multiply(mr.makeRotationY(vista.giro)).multiply(mr.makeTranslation(0, -altura / 2, 0));
+  mv.decompose(lugar.position, lugar.quaternion, nada3);
+}
 function botonesAR() {
-  const v = { 'fila-girar': colocado && !fijo, 'fila-modos': colocado && !fijo && !ajuste, 'fila-alto': colocado && ajuste, 'fila-subir': colocado && ajuste, 'fila-real': colocado && ajuste, 'fila-fijo': colocado && fijo, 'fila-salir': !ajuste, reubicar: !fijo, tamano: colocado, 'fila-aqui': false };
+  const v = { 'fila-girar': colocado && !fijo, 'fila-modos': colocado && !fijo && !ajuste, 'fila-alto': colocado && ajuste, 'fila-subir': colocado && ajuste, 'fila-real': colocado && ajuste, 'fila-fijo': colocado && fijo, desbloquear: !vista, 'fila-vista': !!vista, 'fila-salir': !ajuste && !vista, 'ver-vista': fijo, distancia: !vista, reubicar: !fijo, tamano: colocado, 'fila-aqui': false };
   for (const id in v) $(id).hidden = !v[id]; $('reubicar').disabled = !colocado; pintarAltura();
 }
 $('salir').onclick = () => sesion?.end();
@@ -242,14 +269,21 @@ function agarrar(e) { // plano horizontal a la altura tocada: el horno sigue al 
   if (!rl.intersectBox(caja, pc)) return null; lugar.localToWorld(pc);
   piso.constant = -Math.max(lugar.position.y, Math.min(pc.y, rayo.ray.origin.y - .5)); const p = enPiso(e); return p ? lugar.position.clone().sub(p) : null;
 }
+const separacion = () => { const [a, b] = [...dedos.values()]; return Math.max(20, Math.hypot(b.x - a.x, b.y - a.y)); };
 const angulo = () => { const [a, b] = [...dedos.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
 $('ar').addEventListener('pointerdown', e => {
   if (e.target.closest('button,input,label')) return; if (document.activeElement === $('alto')) $('alto').blur(); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (dedos.size === 1) { gesto = { x: e.clientX, y: e.clientY, q: colocado ? tocado(e, camAR()) : null, tap: true, off: colocado && !fijo ? agarrar(e) : null }; }
-  else if (dedos.size === 2 && gesto) { gesto.tap = false; gesto.ang = angulo(); }
+  else if (dedos.size === 2 && gesto) { gesto.tap = false; gesto.ang = angulo(); if (vista) gesto.sep = separacion(); }
 });
 $('ar').addEventListener('pointermove', e => {
   if (!dedos.has(e.pointerId) || !gesto) return; dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!colocado) return;
+  if (vista) {
+    if (dedos.size === 2) { const n = separacion(); if (gesto.sep) zoom(gesto.sep / n); gesto.sep = n; gesto.tap = false; return; }
+    if (gesto.tap && Math.hypot(e.clientX - gesto.x, e.clientY - gesto.y) > 12) { gesto.tap = false; gesto.x = e.clientX; gesto.y = e.clientY; }
+    if (!gesto.tap && !gesto.sep) { vista.giro += (e.clientX - gesto.x) * .009; vista.alza = Math.min(1.45, Math.max(-.15, vista.alza + (e.clientY - gesto.y) * .006)); gesto.x = e.clientX; gesto.y = e.clientY; }
+    return;
+  }
   if (dedos.size === 2) { if (fijo) return; const a = angulo(); let d = a - gesto.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); lugar.rotation.y -= d; gesto.ang = a; gesto.cambio = true; return; }
   if (gesto.tap && Math.hypot(e.clientX - gesto.x, e.clientY - gesto.y) > 12) gesto.tap = false;
   if (!gesto.tap && gesto.off && gesto.ang === undefined) { const p = enPiso(e); if (p) { lugar.position.x = p.x + gesto.off.x; lugar.position.z = p.z + gesto.off.z; gesto.cambio = true; } }
@@ -288,10 +322,13 @@ $('aqui').onclick = () => { // respaldo: piso estimado, siempre permite ver el h
 };
 let firmeY = null, firmeT = 0;
 function corregirPiso(frame, ref, pose, dt) { // si se colocó sin plano y luego aparece el piso de verdad, baja o sube el horno hasta él
-  if (origen === 'plano' || origen === null || fijo || gesto || sube || giro || !fuente) return;
+  if (origen === 'plano' || origen === null || gesto || sube || giro || !fuente) return;
   const p = buscarPiso(frame, ref, pose); if (!p || p.tipo !== 'plano') { firmeT = 0; return; }
   if (firmeY === null || Math.abs(firmeY - p.y) > .04) { firmeY = p.y; firmeT = 0; } if ((firmeT += dt) < .7) return;
-  origen = 'plano'; if (Math.abs(lugar.position.y - p.y) > .015) { lugar.position.y = p.y; fijar(); }
+  origen = 'plano'; if (Math.abs(lugar.position.y - p.y) > .015) {
+    const c = pose.transform.position, k = Math.min(1.7, Math.max(.6, (p.y - c.y) / (lugar.position.y - c.y || -1))); // por la línea de visión: sigue en el mismo punto de la imagen
+    lugar.position.set(c.x + (lugar.position.x - c.x) * k, p.y, c.z + (lugar.position.z - c.z) * k); fijar(); decir('Piso detectado: el horno quedó apoyado.');
+  }
 }
 function colocar() {
   lugar.position.copy(guiaPiso.position); lugar.rotation.set(0, guiaPiso.rotation.y, 0); lugar.visible = true; colocado = true; guiaPiso.visible = false; botonesAR(); fijar();
@@ -305,7 +342,7 @@ function cuadroAR(frame, dt) {
   const ref = renderer.xr.getReferenceSpace(); if (!ref) return;
   const pose = frame.getViewerPose(ref); if (pose) ultima = pose.transform; sinRastreo = pose && !pose.emulatedPosition ? 0 : sinRastreo + dt;
   if (sinRastreo > 1.5 && !avisado) { avisado = true; decir('Se perdió el seguimiento. Apunta al piso, con buena luz.'); }
-  else if (avisado && !sinRastreo) { avisado = false; decir(colocado ? (fijo ? 'Horno fijo. Toca una puerta para abrirla.' : MOVER) : BUSCAR); }
+  else if (avisado && !sinRastreo) { avisado = false; decir(colocado ? (fijo ? FIJO : MOVER) : BUSCAR); }
   if (!colocado) {
     guiaPiso.visible = false; let h = pose && buscarPiso(frame, ref, pose);
     if (h) {
@@ -318,6 +355,8 @@ function cuadroAR(frame, dt) {
     return;
   }
   if (pose && (cadaTanto -= dt) < 0) { cadaTanto = .25; const c = pose.transform.position; $('distancia').textContent = 'A ' + Math.hypot(c.x - lugar.position.x, c.z - lugar.position.z).toFixed(1) + ' m de ti'; }
+  seguirLuz(dt);
+  if (vista) { if (pose) ponerVista(pose.transform); return; }
   if (pose) corregirPiso(frame, ref, pose, dt);
   if (giro) lugar.rotation.y += giro * dt * .7;
   if (pideAncla && !giro && !gesto && !sube) {
