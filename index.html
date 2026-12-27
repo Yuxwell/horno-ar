@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Horno de 4 bandejas en tu espacio</title>
+<meta name="description" content="Mira el horno industrial de acero inoxidable en tamaño real, en tu propio espacio.">
+<meta name="theme-color" content="#d9dcdd">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<main id="visor">
+  <img id="poster" src="poster.jpg" alt="Horno industrial de 4 bandejas en acero inoxidable, con puerta de vidrio y ruedas">
+  <canvas id="lienzo" aria-label="Horno en 3D. Arrastra para girarlo y toca la puerta para abrirla."></canvas>
+  <header><h1>Horno de 4 bandejas</h1><p id="estado" role="status">Cargando el modelo…</p></header>
+  <div id="herramientas" hidden>
+    <button id="v-medidas" aria-pressed="false">Medidas</button>
+    <span id="v-puertas"></span>
+  </div>
+</main>
+<section id="panel">
+  <button id="ver-ar" class="principal" hidden>Ver en mi espacio</button>
+  <p id="aviso-ar"></p>
+  <div id="opinion">
+    <p id="pregunta">¿Qué te pareció el horno?</p>
+    <div class="fila"><a id="si" class="boton" target="_blank" rel="noopener">Me gustó</a><a id="no" class="boton" target="_blank" rel="noopener">No me gustó</a></div>
+    <p id="aviso-wa" class="nota" hidden>Falta configurar el número de WhatsApp.</p>
+  </div>
+</section>
+<div id="ar" hidden>
+  <p id="guia" role="status">Mueve el celular despacio, apuntando al piso.</p>
+  <div id="ar-botones">
+    <div class="fila" id="ar-girar" hidden>
+      <button id="g-izq" aria-label="Girar a la izquierda">↺ Girar</button>
+      <button id="a-medidas" aria-pressed="false">Medidas</button>
+      <button id="g-der" aria-label="Girar a la derecha">Girar ↻</button>
+    </div>
+    <div class="fila"><button id="reubicar" disabled>Reubicar</button><button id="salir">Salir</button></div>
+  </div>
+</div>
+<noscript><p class="fallo">Activa JavaScript para ver el horno en 3D.</p></noscript>
+<script>
+// Respaldo: si algo falla antes o durante la carga, la foto se queda y se explica qué pasó.
+window.fallo=function(t){if(window.hornoListo)return;document.body.classList.add('sin3d');document.getElementById('estado').textContent=t||'No se pudo cargar el modelo 3D. Esta es una imagen del horno.'};
+addEventListener('error',function(e){fallo();},true);addEventListener('unhandledrejection',function(){fallo()});
+setTimeout(function(){if(!window.hornoListo&&!document.body.classList.contains('sin3d'))document.getElementById('estado').textContent='La conexión está lenta; el modelo 3D sigue cargando…'},12000);
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
