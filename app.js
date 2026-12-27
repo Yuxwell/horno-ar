@@ -36,7 +36,7 @@ const ENTORNO = entornoLocal();
 scene.environment = ENTORNO;
 const sol = new THREE.DirectionalLight('#fff', .7); sol.position.set(-1.6, 2.4, 2.2); scene.add(sol);
 
-// lugar: posición y giro del horno en el piso. Su escala solo depende de las medidas reales.
+// lugar: posición, giro y tamaño del horno. Su escala es 1 (medida real) salvo en el modo Ajustar.
 const lugar = new THREE.Group(); scene.add(lugar);
 const ESC = real ? { x: real.ancho / 100 / M.ancho, y: real.alto / 100 / M.alto, z: real.fondo / 100 / M.fondo } : { x: 1, y: 1, z: 1 };
 const TAM = { ancho: M.ancho * ESC.x, alto: M.alto * ESC.y, fondo: M.fondo * ESC.z };
@@ -54,25 +54,27 @@ function sombra() {
 lugar.add(sombra());
 
 // ---------- medidas ----------
-const medidas = new THREE.Group(); medidas.visible = false; lugar.add(medidas);
+const medidas = new THREE.Group(), rotulos = []; medidas.visible = false; lugar.add(medidas);
 {
   const x = TAM.ancho / 2, z = TAM.fondo / 2, h = TAM.alto, s = .07, t = .025, mat = new THREE.MeshBasicMaterial({ color: '#0b5f94', depthTest: false, toneMapped: false, transparent: true });
   const barra = (a, b, r = .0028) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.renderOrder = 10; medidas.add(m); };
   const V = (...p) => new THREE.Vector3(...p);
-  const cota = (a, b, tope, texto) => {
+  const cota = (a, b, tope, texto) => { const e = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, toneMapped: false })); e.position.copy(a).lerp(b, .5); e.renderOrder = 11; medidas.add(e);
     barra(a, b); for (const p of [a, b]) barra(p.clone().sub(tope), p.clone().add(tope));
-    const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 54px system-ui,Roboto,sans-serif'; g.font = F; c.width = Math.ceil(g.measureText(texto).width) + 48; c.height = 84;
-    g.font = F; g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, c.width, 84, 18) : g.rect(0, 0, c.width, 84); g.fill(); g.fillStyle = '#0b3f62'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(texto, c.width / 2, 44);
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-    const e = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false })); e.scale.set(.075 * c.width / 84, .075, 1); e.position.copy(a).lerp(b, .5); e.renderOrder = 11; medidas.add(e);
+    rotulos.push(k => {
+      const t = texto(k), c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 54px system-ui,Roboto,sans-serif'; g.font = F; c.width = Math.ceil(g.measureText(t).width) + 48; c.height = 84;
+      g.font = F; g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, c.width, 84, 18) : g.rect(0, 0, c.width, 84); g.fill(); g.fillStyle = '#0b3f62'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(t, c.width / 2, 44);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; e.material.map?.dispose(); e.material.map = map; e.material.needsUpdate = true; e.scale.set(.075 * c.width / 84 / k, .075 / k, 1);
+    });
   };
-  const tx = (n, k) => real ? `${n} ${real[k].toLocaleString('es-CO')} cm` : `${n} ≈ ${Math.round(TAM[k] * 100)} cm`;
+  const tx = (n, d) => k => `${n} ${real ? '' : '≈ '}${(real ? real[d] * k : Math.round(TAM[d] * k * 100)).toLocaleString('en-US', { maximumFractionDigits: 1 })} cm`;
   cota(V(-x, h + s, z), V(x, h + s, z), V(0, t, 0), tx('Ancho', 'ancho'));
   cota(V(x + s, 0, z), V(x + s, h, z), V(t, 0, 0), tx('Alto', 'alto'));
   cota(V(x + s, .006, z), V(x + s, .006, -z), V(t, 0, 0), tx('Fondo', 'fondo'));
 }
-function verMedidas(v) { medidas.visible = v; for (const id of ['v-medidas', 'a-medidas']) $(id).setAttribute('aria-pressed', v); }
-for (const id of ['v-medidas', 'a-medidas']) $(id).onclick = () => verMedidas(!medidas.visible);
+for (const f of rotulos) f(1);
+function verMedidas(v) { medidas.visible = v; for (const id of ['v-medidas', 'a-medidas', 'f-medidas']) $(id).setAttribute('aria-pressed', v); }
+for (const id of ['v-medidas', 'a-medidas', 'f-medidas']) $(id).onclick = () => verMedidas(!medidas.visible);
 
 // ---------- modelo ----------
 let horno = null, mixer = null; const puertas = {};
@@ -148,10 +150,15 @@ luz.addEventListener('estimationend', luzPropia);
 async function revisarAR() {
   let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { /* sin permiso o sin soporte */ }
   $('ver-ar').hidden = !ok;
-  $('aviso-ar').textContent = ok ? 'Se usa la cámara para ver el piso. El horno aparece en tamaño real.' : !isSecureContext ? 'La realidad aumentada necesita abrir esta página con HTTPS.' : 'Este equipo no tiene realidad aumentada en el navegador. Puedes girar el horno, acercarlo y abrir sus puertas aquí.';
+  $('aviso-ar').textContent = ok ? `Se usa la cámara para ver el piso. El horno aparece con su altura real: ${metros(TAM.alto)}.` : !isSecureContext ? 'La realidad aumentada necesita abrir esta página con HTTPS.' : 'Este equipo no tiene realidad aumentada en el navegador. Puedes girar el horno, acercarlo y abrir sus puertas aquí.';
 }
 let ocultar = 0;
-const decir = t => { if ($('guia').textContent === t) return; $('guia').textContent = t; $('guia').hidden = false; clearTimeout(ocultar); if (t.startsWith('Arrastra')) ocultar = setTimeout(() => { $('guia').hidden = true; }, 6000); };
+const MOVER = 'Arrastra el horno para moverlo. Toca una puerta para abrirla.';
+const BUSCAR = 'Mueve el celular despacio de lado a lado, apuntando al piso.';
+// Límites de un piso creíble. Sin ellos, un piso lejano o mal medido deja el horno diminuto aunque su escala sea la correcta.
+const PISO = { bajoMin: .55, bajoMax: 2, lejos: 4, mover: .12, quieto: .5, tolera: .04 };
+let inicio = null, movido = false, firme = null; // firme: { y, t } altura del piso que se mantiene estable
+const decir = t => { if ($('guia').textContent === t) return; $('guia').textContent = t; $('guia').hidden = false; clearTimeout(ocultar); if (/^(Arrastra|Horno fijo|Escribe)/.test(t)) ocultar = setTimeout(() => { $('guia').hidden = true; }, 6000); };
 const camAR = () => { const c = renderer.xr.getCamera(); return c.cameras[0] || c; };
 
 $('ver-ar').onclick = async () => {
@@ -160,7 +167,7 @@ $('ver-ar').onclick = async () => {
     $('ar').hidden = false;
     const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test', 'dom-overlay'], optionalFeatures: ['anchors', 'light-estimation'], domOverlay: { root: $('ar') } });
     sesion = s; enAR = true; vioAR = true; s.addEventListener('end', finAR);
-    controls.enabled = false; lugar.visible = false; colocado = false; turno++; botonesAR(); decir('Mueve el celular despacio, apuntando al piso.');
+    controls.enabled = false; lugar.visible = false; colocado = false; turno++; botonesAR(); inicio = null; movido = false; firme = null; decir(BUSCAR);
     await renderer.xr.setSession(s);
     const vista = await s.requestReferenceSpace('viewer'); const mia = turno;
     const h = await s.requestHitTestSource({ space: vista }); if (mia === turno && enAR) fuente = h; else h.cancel();
@@ -171,13 +178,51 @@ $('ver-ar').onclick = async () => {
 };
 function soltarAncla() { pideAncla = false; try { ancla?.delete(); } catch { /* ya no existe */ } ancla = null; turno++; }
 function finAR() {
-  if (!sesion) return; soltarAncla(); fuente = null; sesion = null; enAR = false; colocado = false; dedos.clear(); gesto = null; giro = 0;
+  if (!sesion) return; soltarAncla(); fuente = null; sesion = null; enAR = false; colocado = false; dedos.clear(); gesto = null; giro = 0; sube = 0; ajuste = false; fijo = false; ponerAltura(TAM.alto);
   $('ar').hidden = true; guiaPiso.visible = false; lugar.visible = true; lugar.position.set(0, 0, 0); lugar.rotation.set(0, 0, 0); controls.enabled = true; luzPropia(); actualizarOpinion();
   requestAnimationFrame(() => { camera.fov = 32; encuadrar(); });
 }
-function botonesAR() { $('ar-girar').hidden = !colocado; $('reubicar').disabled = !colocado; }
+// ---------- ajustar tamaño y fijar ----------
+const metros = m => m.toFixed(2) + ' m', ALTO = { min: .3, max: 3 };
+let altura = TAM.alto, ajuste = false, fijo = false, sube = 0;
+const esReal = () => Math.abs(altura - TAM.alto) < .0005;
+function ponerAltura(h) { // un solo factor para los tres ejes: nunca se deforma
+  altura = Math.min(ALTO.max, Math.max(ALTO.min, h)); if (Math.abs(altura - TAM.alto) < .001) altura = TAM.alto;
+  const k = altura / TAM.alto; lugar.scale.setScalar(k); guiaPiso.scale.setScalar(k); for (const f of rotulos) f(k); pintarAltura();
+}
+function pintarAltura() {
+  if (document.activeElement !== $('alto')) $('alto').value = altura.toFixed(2); $('altura').textContent = 'Altura: ' + metros(altura);
+  $('ajustado').hidden = esReal(); $('real').textContent = 'Altura real: ' + metros(TAM.alto); $('real').hidden = esReal(); $('a-real').disabled = esReal();
+}
+function leerAltura() { // acepta 1.20, 1,20 o 120 (cm)
+  let v = parseFloat($('alto').value.trim().replace(',', '.')); if (v >= 30 && v <= 300) v /= 100;
+  const ok = v >= ALTO.min && v <= ALTO.max; $('alto').setAttribute('aria-invalid', !ok); return ok ? Math.round(v * 100) / 100 : null;
+}
+$('alto').addEventListener('input', () => { const v = leerAltura(); if (v && /[.,]\d\d$|^\d{2,3}$/.test($('alto').value.trim())) ponerAltura(v); });
+$('alto').addEventListener('focus', () => $('alto').select());
+$('alto').addEventListener('keydown', e => { if (e.key === 'Enter') $('alto').blur(); });
+$('alto').addEventListener('blur', () => { const v = leerAltura(); if (v) ponerAltura(v); else { decir(`Escribe una altura entre ${metros(ALTO.min)} y ${metros(ALTO.max)}.`); $('alto').removeAttribute('aria-invalid'); } $('alto').value = altura.toFixed(2); });
+$('a-real').onclick = () => ponerAltura(TAM.alto);
+$('ajustar').onclick = () => { ajuste = true; botonesAR(); };
+$('listo').onclick = () => { ajuste = false; $('alto').blur(); botonesAR(); };
+$('fijar').onclick = () => { fijo = true; ajuste = false; gesto = null; botonesAR(); decir('Horno fijo. Toca una puerta para abrirla.'); };
+$('desbloquear').onclick = () => { fijo = false; botonesAR(); decir(MOVER); };
+function repetir(id, paso, fin) { // un toque = un paso; mantener = repetir
+  const b = $(id); let r = 0; const parar = () => { if (!r) return; clearTimeout(r); r = 0; fin?.(); };
+  b.addEventListener('pointerdown', e => { if (r) return; if (document.activeElement === $('alto')) $('alto').blur(); try { b.setPointerCapture(e.pointerId); } catch { /* ya se soltó */ } paso(); let n = 0; const otra = () => { paso(); r = setTimeout(otra, ++n > 12 ? 35 : 90); }; r = setTimeout(otra, 420); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, parar);
+  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paso(); fin?.(); } });
+}
+const cm = d => Math.round(altura * 100 + d) / 100;
+repetir('mas', () => ponerAltura(cm(1))); repetir('menos', () => ponerAltura(cm(-1)));
+const subir = d => () => { sube = 1; lugar.position.y += d; };
+repetir('subir', subir(.01), () => { sube = 0; fijar(); }); repetir('bajar', subir(-.01), () => { sube = 0; fijar(); });
+function botonesAR() {
+  const v = { 'fila-girar': colocado && !fijo, 'fila-modos': colocado && !fijo && !ajuste, 'fila-alto': colocado && ajuste, 'fila-subir': colocado && ajuste, 'fila-real': colocado && ajuste, 'fila-fijo': colocado && fijo, 'fila-salir': !ajuste, reubicar: !fijo, tamano: colocado };
+  for (const id in v) $(id).hidden = !v[id]; $('reubicar').disabled = !colocado; pintarAltura();
+}
 $('salir').onclick = () => sesion?.end();
-$('reubicar').onclick = () => { soltarAncla(); colocado = false; lugar.visible = false; botonesAR(); decir('Mueve el celular despacio, apuntando al piso.'); };
+$('reubicar').onclick = () => { soltarAncla(); colocado = false; lugar.visible = false; firme = null; botonesAR(); decir(BUSCAR); };
 for (const [id, s] of [['g-izq', 1], ['g-der', -1]]) { const b = $(id); b.addEventListener('pointerdown', e => { giro = s; try { b.setPointerCapture(e.pointerId); } catch { /* el puntero ya se soltó */ } }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { if (giro) { giro = 0; fijar(); } }); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { lugar.rotation.y += s * .087; fijar(); } }); }
 
 // Los gestos llegan por la capa HTML; se evita el evento duplicado de WebXR.
@@ -194,13 +239,13 @@ function agarrar(e) { // plano horizontal a la altura tocada: el horno sigue al 
 }
 const angulo = () => { const [a, b] = [...dedos.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
 $('ar').addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return; dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (dedos.size === 1) { gesto = { x: e.clientX, y: e.clientY, q: colocado ? tocado(e, camAR()) : null, tap: true, off: colocado ? agarrar(e) : null }; }
+  if (e.target.closest('button,input,label')) return; if (document.activeElement === $('alto')) $('alto').blur(); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dedos.size === 1) { gesto = { x: e.clientX, y: e.clientY, q: colocado ? tocado(e, camAR()) : null, tap: true, off: colocado && !fijo ? agarrar(e) : null }; }
   else if (dedos.size === 2 && gesto) { gesto.tap = false; gesto.ang = angulo(); }
 });
 $('ar').addEventListener('pointermove', e => {
   if (!dedos.has(e.pointerId) || !gesto) return; dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!colocado) return;
-  if (dedos.size === 2) { const a = angulo(); let d = a - gesto.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); lugar.rotation.y -= d; gesto.ang = a; gesto.cambio = true; return; }
+  if (dedos.size === 2) { if (fijo) return; const a = angulo(); let d = a - gesto.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); lugar.rotation.y -= d; gesto.ang = a; gesto.cambio = true; return; }
   if (gesto.tap && Math.hypot(e.clientX - gesto.x, e.clientY - gesto.y) > 12) gesto.tap = false;
   if (!gesto.tap && gesto.off && gesto.ang === undefined) { const p = enPiso(e); if (p) { lugar.position.x = p.x + gesto.off.x; lugar.position.z = p.z + gesto.off.z; gesto.cambio = true; } }
 });
@@ -212,32 +257,39 @@ function soltar(e) {
 $('ar').addEventListener('pointerup', soltar); $('ar').addEventListener('pointercancel', soltar);
 function colocar() {
   lugar.position.copy(guiaPiso.position); lugar.rotation.set(0, guiaPiso.rotation.y, 0); lugar.visible = true; colocado = true; guiaPiso.visible = false; botonesAR(); fijar();
-  decir('Arrastra el horno para moverlo. Toca una puerta para abrirla.');
+  decir((fijo ? 'Horno fijo. Toca una puerta para abrirla.' : MOVER));
 }
 function fijar() { if (colocado && enAR) { soltarAncla(); pideAncla = true; } } // nueva ancla en la posición actual
 const q0 = new THREE.Quaternion(), e0 = new THREE.Euler(0, 0, 0, 'YXZ'), up = new THREE.Vector3(), v0 = new THREE.Vector3();
-let sinRastreo = 0, avisado = false;
+let sinRastreo = 0, cadaTanto = 0, avisado = false;
 function cuadroAR(frame, dt) {
   const ref = renderer.xr.getReferenceSpace(); if (!ref) return;
   const pose = frame.getViewerPose(ref); sinRastreo = pose && !pose.emulatedPosition ? 0 : sinRastreo + dt;
   if (sinRastreo > 1.5 && !avisado) { avisado = true; decir('Se perdió el seguimiento. Apunta al piso, con buena luz.'); }
-  else if (avisado && !sinRastreo) { avisado = false; decir(colocado ? 'Arrastra el horno para moverlo. Toca una puerta para abrirla.' : 'Mueve el celular despacio, apuntando al piso.'); }
+  else if (avisado && !sinRastreo) { avisado = false; decir(colocado ? (fijo ? 'Horno fijo. Toca una puerta para abrirla.' : MOVER) : BUSCAR); }
   if (!colocado) {
-    guiaPiso.visible = false;
+    guiaPiso.visible = false; let motivo = BUSCAR, hay = false;
+    if (pose && !pose.emulatedPosition) { const c = pose.transform.position; inicio ??= { x: c.x, y: c.y, z: c.z }; if (Math.hypot(c.x - inicio.x, c.y - inicio.y, c.z - inicio.z) > PISO.mover) movido = true; }
     if (fuente && pose) for (const h of frame.getHitTestResults(fuente)) {
-      const p = h.getPose(ref); if (!p) continue; const o = p.transform.orientation, t = p.transform.position; q0.set(o.x, o.y, o.z, o.w);
-      if (up.set(0, 1, 0).applyQuaternion(q0).y < .92 || pose.transform.position.y - t.y < .55) continue; // solo piso: ni paredes ni mesas
-      guiaPiso.position.set(t.x, t.y, t.z); guiaPiso.rotation.y = Math.atan2(pose.transform.position.x - t.x, pose.transform.position.z - t.z); guiaPiso.visible = true; break;
+      const p = h.getPose(ref); if (!p) continue; const o = p.transform.orientation, t = p.transform.position, c = pose.transform.position; q0.set(o.x, o.y, o.z, o.w);
+      const bajo = c.y - t.y; if (up.set(0, 1, 0).applyQuaternion(q0).y < .92 || bajo < PISO.bajoMin) continue; // solo piso: ni paredes ni mesas
+      if (Math.hypot(c.x - t.x, c.z - t.z) > PISO.lejos) { motivo = 'Ese punto está muy lejos. Apunta al piso más cerca de ti.'; continue; }
+      if (bajo > PISO.bajoMax) { motivo = 'El piso aún no está bien medido. Mueve el celular de lado a lado.'; continue; }
+      hay = true; if (!firme || Math.abs(firme.y - t.y) > PISO.tolera) firme = { y: t.y, t: 0 }; firme.t += dt;
+      if (!movido || firme.t < PISO.quieto) { motivo = movido ? 'Midiendo el piso…' : BUSCAR; break; }
+      guiaPiso.position.set(t.x, t.y, t.z); guiaPiso.rotation.y = Math.atan2(c.x - t.x, c.z - t.z); guiaPiso.visible = true; break;
     }
-    if (!avisado) decir(guiaPiso.visible ? 'Toca la pantalla para colocar el horno aquí.' : 'Mueve el celular despacio, apuntando al piso.');
+    if (!hay) firme = null;
+    if (!avisado) decir(guiaPiso.visible ? 'Toca la pantalla para colocar el horno aquí.' : motivo);
     return;
   }
+  if (pose && (cadaTanto -= dt) < 0) { cadaTanto = .25; const c = pose.transform.position; $('distancia').textContent = 'A ' + Math.hypot(c.x - lugar.position.x, c.z - lugar.position.z).toFixed(1) + ' m de ti'; }
   if (giro) lugar.rotation.y += giro * dt * .7;
-  if (pideAncla && !giro && !gesto) {
+  if (pideAncla && !giro && !gesto && !sube) {
     pideAncla = false;
     if (frame.createAnchor) { const mia = turno, r = q0.setFromEuler(lugar.rotation); try { frame.createAnchor(new XRRigidTransform({ x: lugar.position.x, y: lugar.position.y, z: lugar.position.z }, { x: r.x, y: r.y, z: r.z, w: r.w }), ref).then(a => { if (mia === turno && enAR) ancla = a; else a.delete(); }, () => {}); } catch { /* sin anclas: queda fijo en el espacio local */ } }
   }
-  if (ancla && !giro && !gesto?.cambio && (!frame.trackedAnchors || frame.trackedAnchors.has(ancla))) {
+  if (ancla && !giro && !sube && !gesto?.cambio && (!frame.trackedAnchors || frame.trackedAnchors.has(ancla))) {
     const p = frame.getPose(ancla.anchorSpace, ref);
     if (p) { const o = p.transform.orientation; v0.copy(p.transform.position); lugar.position.copy(v0); e0.setFromQuaternion(q0.set(o.x, o.y, o.z, o.w)); lugar.rotation.set(0, e0.y, 0); } // siempre derecho
   }

@@ -7,7 +7,7 @@
 <meta name="description" content="Mira el horno industrial de acero inoxidable en tamaño real, en tu propio espacio.">
 <meta name="theme-color" content="#d9dcdd">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=2">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
@@ -30,14 +30,26 @@
   </div>
 </section>
 <div id="ar" hidden>
-  <p id="guia" role="status">Mueve el celular despacio, apuntando al piso.</p>
+  <div id="ar-arriba">
+    <div id="tamano" hidden><strong id="ajustado" hidden>Tamaño ajustado</strong><span id="altura"></span><span id="real" hidden></span><span id="distancia"></span></div>
+    <p id="guia" role="status">Mueve el celular despacio de lado a lado, apuntando al piso.</p>
+  </div>
   <div id="ar-botones">
-    <div class="fila" id="ar-girar" hidden>
+    <div class="fila" id="fila-alto" hidden>
+      <button id="menos" aria-label="Bajar la altura 1 centímetro">−</button>
+      <label>Altura <input id="alto" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="5"> m</label>
+      <button id="mas" aria-label="Aumentar la altura 1 centímetro">+</button>
+    </div>
+    <div class="fila" id="fila-subir" hidden><button id="bajar">↓ Bajar</button><button id="subir">↑ Subir</button></div>
+    <div class="fila" id="fila-girar" hidden>
       <button id="g-izq" aria-label="Girar a la izquierda">↺ Girar</button>
       <button id="a-medidas" aria-pressed="false">Medidas</button>
       <button id="g-der" aria-label="Girar a la derecha">Girar ↻</button>
     </div>
-    <div class="fila"><button id="reubicar" disabled>Reubicar</button><button id="salir">Salir</button></div>
+    <div class="fila" id="fila-modos" hidden><button id="ajustar">Ajustar</button><button id="fijar">Fijar</button></div>
+    <div class="fila" id="fila-real" hidden><button id="a-real">Volver a tamaño real</button><button id="listo">Listo</button></div>
+    <div class="fila" id="fila-fijo" hidden><button id="f-medidas" aria-pressed="false">Medidas</button><button id="desbloquear">Desbloquear</button></div>
+    <div class="fila" id="fila-salir"><button id="reubicar" disabled>Reubicar</button><button id="salir">Salir</button></div>
   </div>
 </div>
 <noscript><p class="fallo">Activa JavaScript para ver el horno en 3D.</p></noscript>
@@ -47,6 +59,6 @@ window.fallo=function(t){if(window.hornoListo)return;document.body.classList.add
 addEventListener('error',function(e){fallo();},true);addEventListener('unhandledrejection',function(){fallo()});
 setTimeout(function(){if(!window.hornoListo&&!document.body.classList.contains('sin3d'))document.getElementById('estado').textContent='La conexión está lenta; el modelo 3D sigue cargando…'},12000);
 </script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

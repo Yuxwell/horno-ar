@@ -28,7 +28,15 @@ button:disabled,.boton[aria-disabled=true]{opacity:.5;cursor:default}
 .nota{margin:8px 0 0;font-size:.85rem;color:var(--suave)}
 .fallo{padding:16px;text-align:center}
 #ar{position:fixed;inset:0;touch-action:none;color:#fff}
-#guia{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);padding:10px 14px;border-radius:10px;background:rgba(20,24,26,.82);text-align:center;pointer-events:none}
+#ar-arriba{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#ar-arriba>*{margin:0;padding:8px 14px;border-radius:10px;background:rgba(20,24,26,.82);text-align:center}
+#tamano{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center;align-items:center;font-size:.92rem;font-variant-numeric:tabular-nums}
+#ajustado{padding:1px 8px;border-radius:6px;background:#ffc94d;color:#2b2000}
+#fila-alto label{flex:2;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;background:#fff;color:var(--tinta);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+#fila-alto button{flex:.8;font-size:1.4rem;line-height:1}
+#alto{width:4.2em;min-height:40px;font:inherit;font-weight:650;text-align:center;color:inherit;background:#fff;border:1px solid var(--borde);border-radius:8px;font-variant-numeric:tabular-nums}
+#alto[aria-invalid=true]{border:2px solid #b3261e}
+#ar button{touch-action:none}
 #ar-botones{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;max-width:480px;margin:auto}
 #ar button{padding-inline:8px;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 @media (min-width:820px) and (orientation:landscape){body{flex-direction:row}#panel{width:340px;border:0;border-left:1px solid var(--borde);display:flex;flex-direction:column;justify-content:center}#panel>*{width:100%}}
